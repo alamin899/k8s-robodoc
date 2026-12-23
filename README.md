@@ -36,8 +36,8 @@ for rollback.
 | `robodoc-backend-production` | php-fpm (port 9000) + nginx (port 80) | 1–3 | CPU 70% of the php-fpm container |
 | `robodoc-backend-queue-production` | `php artisan queue:work` | 1–3 | CPU 70% |
 | `robodoc-backend-scheduler-production` | `php artisan schedule:work` | always 1 | none (more than one would run every scheduled task twice) |
-| `robodoc-customer-production` | Next.js standalone (`node server.js`, port 3000) | 1–3 | CPU 70% |
-| `innovationkit-web` | Next.js standalone (`node server.js`, port 3000) | 1–3 | CPU 75% |
+| `robodoc-customer-production` | Next.js standalone (`node server.js`, port 3000) | 1–3 | CPU above 500m per pod |
+| `innovationkit-web` | Next.js standalone (`node server.js`, port 3000) | 1–3 | CPU above 500m per pod |
 
 The backend image is one image with three roles, chosen by `args`:
 `fpm` (default), `queue`, `scheduler`.
@@ -97,3 +97,7 @@ kubectl -n robodoc rollout undo deployment/robodoc-backend-production
   looks like load to the autoscaler; it scales back down on its own.
 - **`deploy.sh` uses the current kubectl context.** Check it with
   `kubectl config current-context` before running one.
+- **The two Next.js autoscalers use an absolute CPU value (500m per pod), not
+  a percentage of the request.** The requests are kept small so the node
+  reserves little; a percentage of a small request is reached by ordinary
+  traffic and by every pod start, which ran three pods at a few percent CPU.

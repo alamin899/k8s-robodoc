@@ -15,8 +15,15 @@ spec:
       resource:
         name: cpu
         target:
-          type: Utilization
-          averageUtilization: 70
+          # purono: a percentage of the request. 70% of the 250m request is
+          # 175m, which ordinary traffic and every new pod's start-up reach,
+          # so the site kept going to 3 pods with 28% CPU.
+          # type: Utilization
+          # averageUtilization: 70
+          # An absolute amount per pod instead: a Node.js server renders on
+          # one thread, so a pod is saturated near 1000m; scale at half.
+          type: AverageValue
+          averageValue: 500m
     # purono: memory. Node.js memory does not drop when pods are added, so
     # this kept the deployment pinned at maxReplicas (91%/80% with 9% CPU).
     # - type: Resource
@@ -27,6 +34,13 @@ spec:
     #       averageUtilization: 80
   behavior:
     scaleUp:
-      stabilizationWindowSeconds: 30
+      # purono: 30. The load has to last 60s, so the CPU a new pod uses while
+      # starting does not add more pods.
+      # stabilizationWindowSeconds: 30
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
     scaleDown:
       stabilizationWindowSeconds: 300

@@ -2,7 +2,7 @@
 # NEXT_PUBLIC_* values are compiled into the image when it is built: changing
 # them here does nothing until the image is rebuilt with the same values.
 # They are kept here so the pod and the build read one list.
-# NEXTAUTH_URL and GOOGLE_CLIENT_ID are read at runtime.
+# NEXTAUTH_URL, NEXTAUTH_URL_INTERNAL and GOOGLE_CLIENT_ID are read at runtime.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,6 +13,9 @@ data:
   NEXT_PUBLIC_SERVER: ""
   NEXT_PUBLIC_SITE_ABSOLUTE_URL: ""
   NEXTAUTH_URL: ""
+  # The server checks a session against itself instead of going out through
+  # the public URL (Cloudflare -> nginx -> Gateway -> this pod) and back.
+  NEXTAUTH_URL_INTERNAL: "http://127.0.0.1:3000"
   NEXT_PUBLIC_GOOGLE_RECAPTCHA_SITE_KEY: ""
   NEXT_PUBLIC_FB_PIXEL_ID: ""
   NEXT_PUBLIC_FB_DOMAIN_VERIFY_ID: ""

@@ -4,8 +4,11 @@
 # when pods are added, so a memory target only pins the Deployment at
 # maxReplicas (this happened to the customer site: 91% memory, 9% CPU, 3 pods).
 #
-# Utilization is measured against the CPU request (100m), so the target
-# below means "scale up when the pods average more than 75m of CPU".
+# The target is an absolute amount of CPU per pod, not a percentage of the
+# request. The request is kept small (100m) so the node reserves little, and
+# a percentage of a small request is reached by almost any traffic: with
+# "75% of 100m" the site went to 3 pods while using 46m in total. A pod may
+# use up to 1000m (its limit), so 500m is half of what one pod can do.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -23,8 +26,10 @@ spec:
       resource:
         name: cpu
         target:
-          type: Utilization
-          averageUtilization: 75
+          # type: Utilization
+          # averageUtilization: 75
+          type: AverageValue
+          averageValue: 500m
   behavior:
     scaleUp:
       # The load has to last 60s before a pod is added. A new pod uses a lot
