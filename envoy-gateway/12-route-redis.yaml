@@ -1,0 +1,17 @@
+apiVersion: gateway.networking.k8s.io/v1alpha2
+kind: TCPRoute
+metadata:
+  name: redis-tcp-route
+  namespace: robodoc
+spec:
+  parentRefs:
+    - name: robodoc-prod
+      namespace: robodoc
+      sectionName: redis
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: redis
+          namespace: redis
+          port: 6379

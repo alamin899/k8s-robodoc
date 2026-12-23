@@ -1,0 +1,42 @@
+# Laravel scheduler (`php artisan schedule:work`), split out of the web pod.
+# Must always be exactly ONE pod: with more, every scheduled command
+# (dashboard:cache-data-clear, products:reindex, logs:clean) would run once
+# per pod. So: replicas 1, no HPA, and Recreate so that a rollout never has
+# the old and the new scheduler running together.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: robodoc-backend-scheduler-production
+  namespace: robodoc
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: robodoc-backend-scheduler-production
+  template:
+    metadata:
+      labels:
+        app: robodoc-backend-scheduler-production
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: robodoc-backend-scheduler-production
+          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-backend-prod:k8s-fpm
+          imagePullPolicy: Always
+          args: ["scheduler"]
+          envFrom:
+            - configMapRef:
+                name: robodoc-backend-production
+            - secretRef:
+                name: robodoc-backend-production
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      imagePullSecrets:
+        - name: regcred

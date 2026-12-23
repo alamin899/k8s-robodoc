@@ -9,3 +9,10 @@ spec:
     - name: http
       protocol: HTTP
       port: 80
+    - name: redis
+      protocol: TCP
+      port: 6379
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: TCPRoute

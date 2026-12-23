@@ -1,1 +1,3 @@
-00-elasticsearch.example.yaml
+# purono: bhul file ignore kora chilo (example-ta), asol password-er file commit hoye gechilo
+# 00-elasticsearch.example.yaml
+00-elasticsearch.yaml

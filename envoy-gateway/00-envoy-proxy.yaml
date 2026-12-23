@@ -8,6 +8,7 @@ spec:
     type: Kubernetes
     kubernetes:
       envoyService:
+        # Change to LoadBalancer for a static external IP (~$12/mo on DigitalOcean).
         type: NodePort
   telemetry:
     accessLog:
@@ -30,11 +31,12 @@ spec:
             - type: File
               file:
                 path: /dev/stdout
-    tracing:
-      provider:
-        type: OpenTelemetry
-        backendRefs:
-          - name: otel-collector
-            namespace: opentelemetry
-            port: 4317
-      samplingRate: 0
+    # OTel collector deploy kora hoy nai, tai tracing comment kora
+    # tracing:
+    #   provider:
+    #     type: OpenTelemetry
+    #     backendRefs:
+    #       - name: otel-collector
+    #         namespace: opentelemetry
+    #         port: 4317
+    #   samplingRate: 0

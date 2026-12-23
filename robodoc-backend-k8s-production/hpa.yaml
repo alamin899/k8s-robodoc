@@ -1,0 +1,42 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: robodoc-backend-production
+  namespace: robodoc
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: robodoc-backend-production
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    # Scale on the php-fpm container only: the nginx container in the same pod
+    # is almost idle and would pull the pod average down.
+    - type: ContainerResource
+      containerResource:
+        name: cpu
+        container: robodoc-backend-production
+        target:
+          type: Utilization
+          averageUtilization: 70
+    # purono: pod-level cpu
+    # - type: Resource
+    #   resource:
+    #     name: cpu
+    #     target:
+    #       type: Utilization
+    #       averageUtilization: 70
+    # purono: memory. PHP memory does not drop when pods are added, so this
+    # kept the deployment pinned at maxReplicas.
+    # - type: Resource
+    #   resource:
+    #     name: memory
+    #     target:
+    #       type: Utilization
+    #       averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 300

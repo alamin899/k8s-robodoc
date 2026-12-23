@@ -1,0 +1,53 @@
+# nginx config for the nginx container in the backend web pod.
+# nginx serves static files from /app/public and passes PHP to the php-fpm
+# container in the same pod over FastCGI (127.0.0.1:9000).
+# Mounted as a file (not envFrom): nginx reads config files, not env vars.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: robodoc-backend-nginx-production
+  namespace: robodoc
+data:
+  default.conf: |
+    server {
+        listen 80;
+        root /app/public;
+
+        # Envoy Gateway and the edge nginx already log every request.
+        access_log off;
+        error_log /dev/stderr warn;
+
+        add_header X-Frame-Options "SAMEORIGIN";
+        add_header X-Content-Type-Options "nosniff";
+
+        index index.php index.html;
+        charset utf-8;
+
+        # Same as upload_max_filesize / post_max_size in php.ini
+        client_max_body_size 32M;
+
+        location = /favicon.ico { access_log off; log_not_found off; }
+        location = /robots.txt  { access_log off; log_not_found off; }
+
+        error_page 404 /index.php;
+
+        location ~ \.php$ {
+            try_files $uri =404;
+            fastcgi_split_path_info ^(.+\.php)(/.+)$;
+            fastcgi_pass 127.0.0.1:9000;
+            fastcgi_index index.php;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            fastcgi_param PATH_INFO $fastcgi_path_info;
+            fastcgi_buffering off;
+        }
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+            gzip_static on;
+        }
+
+        location ~ /\.(?!well-known).* {
+            deny all;
+        }
+    }

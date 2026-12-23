@@ -1,0 +1,21 @@
+# Elasticsearch credentials for Vector, living in the SAME namespace as Vector
+# (logging). configMapKeyRef/secretKeyRef cannot cross namespaces, so Vector
+# cannot read robodoc-backend-production (which is in the robodoc namespace).
+#
+# Copy this file, fill in the real values, and apply it:
+#   cp 00-elasticsearch.example.yaml 00-elasticsearch.yaml
+#   # edit values, then:
+#   kubectl apply -f 00-elasticsearch.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vector-elasticsearch
+  namespace: logging
+  labels:
+    app: vector
+type: Opaque
+stringData:
+  ELASTICSEARCH_HOST: ""
+  ELASTICSEARCH_PORT: "9200"
+  ELASTICSEARCH_USER: "elastic"
+  ELASTICSEARCH_PASSWORD: ""

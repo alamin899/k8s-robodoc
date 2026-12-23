@@ -7,3 +7,4 @@ resources:
   - 02-gateway.yaml
   - 10-route-admin.yaml
   - 11-route-customer.yaml
+  - 12-route-redis.yaml

@@ -1,10 +1,17 @@
+# Backend web pod: php-fpm (app image, port 9000) + nginx (port 80).
+# Queue workers and the scheduler are NOT in this pod any more:
+# see deployment-queue.yaml and deployment-scheduler.yaml.
+#
+# Needs the image built from the Dockerfile `production` target (tag k8s-fpm).
+# The old all-in-one image (tag k8s-opentelemetry) does not work with this file.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: robodoc-backend-production
   namespace: robodoc
 spec:
-  replicas: 2
+  # Replicas are managed by HorizontalPodAutoscaler (hpa.yaml); keep omitted
+  # so future `kubectl apply` calls do not override autoscaled replica counts.
   # Deployment uses revisionHistoryLimit (not historyLimit — that belongs to Jobs/CronJobs etc.)
   #revisionHistoryLimit: 1 #Keep my current Deployment revision plus only 1 old revision for rollback.
   selector:
@@ -15,44 +22,140 @@ spec:
       labels:
         app: robodoc-backend-production
     spec:
+      securityContext:
+        # www-data in the php image; lets php-fpm write to the shared volumes.
+        fsGroup: 82
+
+      initContainers:
+        # nginx has no copy of the code, so hand it the static files
+        # (css, js, images, index.php) from the app image.
+        - name: copy-public
+          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-backend-prod:k8s-fpm
+          imagePullPolicy: Always
+          args: ["sh", "-c", "cp -a /app/public/. /shared-public/"]
+          volumeMounts:
+            - name: public
+              mountPath: /shared-public
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+
       containers:
         - name: robodoc-backend-production
-          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-backend-prod:k8s-opentelemetry
+          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-backend-prod:k8s-fpm
           imagePullPolicy: Always
+          args: ["fpm"]
           ports:
-            - containerPort: 80
+            - name: fastcgi
+              containerPort: 9000
+          env:
+            # php-fpm workers per pod. ~60Mi each; keep under the memory limit.
+            - name: FPM_MAX_CHILDREN
+              value: "8"
           envFrom:
             - configMapRef:
                 name: robodoc-backend-production
             - secretRef:
                 name: robodoc-backend-production
+          # The entrypoint builds the config/route/view caches before php-fpm
+          # starts listening, so "port 9000 open" means "ready for traffic".
+          startupProbe:
+            tcpSocket:
+              port: fastcgi
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            tcpSocket:
+              port: fastcgi
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: fastcgi
+            periodSeconds: 20
+            failureThreshold: 3
+          volumeMounts:
+            # public/storage is a symlink to this path; shared with nginx so
+            # files written to the "public" disk are served.
+            - name: storage-public
+              mountPath: /app/storage/app/public
           resources:
+            # php-fpm only now (queue + scheduler moved out).
             requests:
-              cpu: "400m"
-              memory: "400Mi"
+              # cpu: "250m"      # purono (nginx+fpm+queue+scheduler eksathe)
+              # memory: "512Mi"  # purono
+              cpu: "200m"
+              memory: "320Mi"
             limits:
-              cpu: "600m"
-              memory: "612Mi"
+              cpu: "1000m"
+              memory: "768Mi"
+
+        - name: robodoc-nginx
+          # image: nginx:alpine   # purono: version pin chilo na
+          image: nginx:1.28-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          # envFrom:              # purono: nginx env theke config pore na
+          #   - configMapRef:
+          #       name: robodoc-backend-nginx-production
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+              readOnly: true
+            - name: public
+              mountPath: /app/public
+              readOnly: true
+            - name: storage-public
+              mountPath: /app/storage/app/public
+              readOnly: true
+          resources:
+            # nginx only forwards to php-fpm and serves small static files.
+            requests:
+              # cpu: "250m"      # purono (backend theke copy kora chilo)
+              # memory: "512Mi"  # purono
+              cpu: "20m"
+              memory: "32Mi"
+            limits:
+              # cpu: "1000m"     # purono
+              # memory: "768Mi"  # purono
+              cpu: "300m"
+              memory: "128Mi"
+
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: robodoc-backend-nginx-production
+        - name: public
+          emptyDir: {}
+        - name: storage-public
+          emptyDir: {}
+
       imagePullSecrets:
         - name: regcred
-      
+
       # nodeSelector:
       #   kubernetes.io/hostname: worker-1-elasticsearch #for single node
 
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: In
-                    values:
-                      - worker-1-elasticsearch
-                      - robodoc-prod-worker-2
-
-
-
-
-
-
-
+      # DOKS: node name auto-generated, tai hostname affinity comment kora (purono cluster-er jonno)
+      # affinity:
+      #   nodeAffinity:
+      #     requiredDuringSchedulingIgnoredDuringExecution:
+      #       nodeSelectorTerms:
+      #         - matchExpressions:
+      #             - key: kubernetes.io/hostname
+      #               operator: In
+      #               values:
+      #                 - worker-1-elasticsearch
+      #                 - robodoc-prod-worker-2

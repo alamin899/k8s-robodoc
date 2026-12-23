@@ -4,7 +4,8 @@ metadata:
   name: robodoc-customer-production
   namespace: robodoc
 spec:
-  replicas: 1
+  # Replicas are managed by HorizontalPodAutoscaler (hpa.yaml); keep omitted
+  # so future `kubectl apply` calls do not override autoscaled replica counts.
   selector:
     matchLabels:
       app: robodoc-customer-production
@@ -15,35 +16,73 @@ spec:
     spec:
       containers:
         - name: robodoc-customer-production
-          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-customer-prod:k8s
+          # purono: single-stage image, `npm run start`, 1.6GB /app
+          # image: registry.digitalocean.com/appnapglobal/apn089-robodoc-customer-prod:k8s
+          # Standalone build (`node server.js`), from the customer repo branch
+          # k8s-standalone-image.
+          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-customer-prod:k8s-standalone
           imagePullPolicy: Always
           ports:
-            - containerPort: 3000
+            - name: http
+              containerPort: 3000
+          env:
+            # Kubernetes sets HOSTNAME to the pod name; the standalone server
+            # listens on HOSTNAME, so pin it to all interfaces.
+            - name: HOSTNAME
+              value: "0.0.0.0"
+          # No traffic until the server answers; a pod that stops answering is
+          # taken out of the Service (readiness) or restarted (liveness).
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /favicon.png
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
           envFrom:
             - configMapRef:
                 name: robodoc-customer-production
             - secretRef:
                 name: robodoc-customer-production
           resources:
+            # Measured on DOKS: ~5-30m CPU idle, bursts to the limit on
+            # /_next/image and SSR; ~240-310Mi memory per pod.
+            # requests = normal usage (what the node reserves),
+            # limits   = burst ceiling (was throttled 69-89% of the time at 700m).
             requests:
-              cpu: "550m"
-              memory: "550Mi"
+              # cpu: "550m"      # purono
+              # memory: "550Mi"  # purono
+              cpu: "250m"
+              memory: "448Mi"
             limits:
-              cpu: "700m"
-              memory: "712Mi"
+              # cpu: "700m"      # purono
+              # memory: "712Mi"  # purono
+              cpu: "1500m"
+              memory: "768Mi"
       imagePullSecrets:
         - name: regcred
       
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: kubernetes.io/hostname
-                    operator: In
-                    values:
-                      - worker-1-elasticsearch
-                      - robodoc-prod-worker-2
+      # DOKS: node name auto-generated, tai hostname affinity comment kora (purono cluster-er jonno)
+      # affinity:
+      #   nodeAffinity:
+      #     requiredDuringSchedulingIgnoredDuringExecution:
+      #       nodeSelectorTerms:
+      #         - matchExpressions:
+      #             - key: kubernetes.io/hostname
+      #               operator: In
+      #               values:
+      #                 - worker-1-elasticsearch
+      #                 - robodoc-prod-worker-2
 
 
 
