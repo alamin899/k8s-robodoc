@@ -1,0 +1,50 @@
+# Queue workers, split out of the web pod.
+# Same image as deployment.yaml; `args: ["queue"]` makes the entrypoint run
+# `php artisan queue:work` only (no nginx, no php-fpm, no scheduler).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: robodoc-backend-queue-production
+  namespace: robodoc
+spec:
+  # Replicas are managed by HorizontalPodAutoscaler (hpa-queue.yaml); keep omitted
+  # so future `kubectl apply` calls do not override autoscaled replica counts.
+  selector:
+    matchLabels:
+      app: robodoc-backend-queue-production
+  template:
+    metadata:
+      labels:
+        app: robodoc-backend-queue-production
+    spec:
+      # queue:work finishes the job it is on when it gets SIGTERM.
+      # Give it longer than the 80s job timeout before Kubernetes kills it.
+      terminationGracePeriodSeconds: 100
+      containers:
+        - name: robodoc-backend-queue-production
+          image: registry.digitalocean.com/appnapglobal/apn089-robodoc-backend-prod:k8s-fpm
+          imagePullPolicy: Always
+          # args:
+          #   - php artisan queue:work   # purono: ek string-e command chole na
+          args: ["queue"]
+          envFrom:
+            # Same config and secret as the web pod (same app, same .env).
+            # purono: robodoc-backend-queue-production name-e kono ConfigMap/Secret nai
+            - configMapRef:
+                name: robodoc-backend-production
+            - secretRef:
+                name: robodoc-backend-production
+          resources:
+            # One idle queue:work process is ~60-80Mi and almost no CPU.
+            requests:
+              # cpu: "250m"      # purono
+              # memory: "512Mi"  # purono
+              cpu: "100m"
+              memory: "192Mi"
+            limits:
+              # cpu: "1000m"     # purono
+              # memory: "768Mi"  # purono
+              cpu: "500m"
+              memory: "512Mi"
+      imagePullSecrets:
+        - name: regcred

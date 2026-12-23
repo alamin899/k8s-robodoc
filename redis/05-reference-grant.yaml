@@ -1,0 +1,16 @@
+# Allows the TCPRoute in namespace "robodoc" (Envoy Gateway) to forward
+# external Redis traffic to the ClusterIP Service in namespace "redis".
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-robodoc-tcproute
+  namespace: redis
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: TCPRoute
+      namespace: robodoc
+  to:
+    - group: ""
+      kind: Service
+      name: redis

@@ -7,6 +7,7 @@ kubectl apply -f secret.yaml
 kubectl apply -f configmap.yaml
 kubectl apply -f deployment.yaml
 kubectl apply -f service.yaml
+kubectl apply -f hpa.yaml
 
 # Apply Filebeat DaemonSet (runs one pod per node, robodoc namespace logs only)
 # kubectl apply -f filebeat/configmap.yaml
@@ -21,4 +22,4 @@ kubectl -n "${NAMESPACE}" rollout status deployment/robodoc-customer-production 
 # kubectl -n "${NAMESPACE}" rollout status daemonset/filebeat --timeout=120s
 
 # Show what's running
-kubectl -n "${NAMESPACE}" get pods,svc,configmap,daemonset
+kubectl -n "${NAMESPACE}" get pods,svc,hpa,configmap,daemonset

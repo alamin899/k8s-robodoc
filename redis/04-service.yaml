@@ -1,0 +1,19 @@
+# Any pod in any namespace can reach Redis at:
+#   redis.redis.svc.cluster.local:6379
+# External access is routed through Envoy Gateway (see ../envoy-gateway/12-route-redis.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: redis
+  labels:
+    app: redis
+spec:
+  type: ClusterIP
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+      protocol: TCP

@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+  namespace: redis
+  labels:
+    app: redis
+data:
+  redis.conf: |
+    bind 0.0.0.0
+    port 6379
+    protected-mode yes
+    dir /data
+
+    # Persistence: survive pod restarts (queue jobs + sessions are kept).
+    appendonly yes
+    appendfsync everysec
+    save 900 1
+    save 300 10
+
+    # Keep below the container memory limit (512Mi) to leave room for overhead.
+    maxmemory 384mb
+    # Evict only keys that have a TTL (cache, sessions). Queue jobs have no TTL,
+    # so they are never evicted.
+    maxmemory-policy volatile-lru
+
+    tcp-keepalive 60
+    timeout 0
