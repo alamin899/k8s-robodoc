@@ -1,0 +1,23 @@
+# Copy to configmap.yaml (gitignored) and fill in.
+# NEXT_PUBLIC_* values are compiled into the image when it is built: changing
+# them here does nothing until the image is rebuilt with the same values.
+# They are kept here so the pod and the build read one list.
+# NEXTAUTH_URL and GOOGLE_CLIENT_ID are read at runtime.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: innovationkit-web
+  namespace: robodoc
+data:
+  NEXT_PUBLIC_API_BASE_URL: ""
+  NEXT_PUBLIC_SERVER: ""
+  NEXT_PUBLIC_SITE_ABSOLUTE_URL: ""
+  NEXTAUTH_URL: ""
+  NEXT_PUBLIC_GOOGLE_RECAPTCHA_SITE_KEY: ""
+  NEXT_PUBLIC_FB_PIXEL_ID: ""
+  NEXT_PUBLIC_FB_DOMAIN_VERIFY_ID: ""
+  NEXT_PUBLIC_GOOGLE_TAG_MANAGER_ID: ""
+  NEXT_PUBLIC_GOOGLE_SITE_VERIFY_ID: ""
+  NEXT_PUBLIC_GOOGLE_ANALYTICS_ID: ""
+  NEXT_PUBLIC_MIXPANEL_TOKEN: ""
+  GOOGLE_CLIENT_ID: ""

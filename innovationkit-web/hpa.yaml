@@ -1,0 +1,43 @@
+# 1 pod normally, up to 3 under load.
+#
+# CPU only. Memory is left out on purpose: Node.js memory does not go down
+# when pods are added, so a memory target only pins the Deployment at
+# maxReplicas (this happened to the customer site: 91% memory, 9% CPU, 3 pods).
+#
+# Utilization is measured against the CPU request (100m), so the target
+# below means "scale up when the pods average more than 75m of CPU".
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: innovationkit-web
+  namespace: robodoc
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: innovationkit-web
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+  behavior:
+    scaleUp:
+      # The load has to last 60s before a pod is added. A new pod uses a lot
+      # of CPU for its first seconds; without this window every restart
+      # looks like load and adds pods (seen on the backend queue).
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60

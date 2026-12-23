@@ -49,6 +49,7 @@ backend Service :80 / customer Service :3000.
 | `robodoc-frontend-k8s-production/` | Customer site deployment and autoscaler |
 | `envoy-gateway/` | Gateway, HTTP routes, TCP route for Redis |
 | `redis/` | Single-node Redis (`redis.redis.svc.cluster.local:6379`) |
+| `innovationkit-web/` | Innovation Kit customer site (`innovationkit.net`); written, not applied yet |
 | `argocd/`, `opentelemetry/`, `vector/`, `filebeat/` | From the old cluster; not installed on DOKS |
 
 ## Deploying

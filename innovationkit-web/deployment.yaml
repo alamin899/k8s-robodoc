@@ -1,0 +1,112 @@
+# Innovation Kit customer site (Next.js standalone, `node server.js`, port 3000).
+# Source: APN114-InnovationKit-web.
+#
+# Sized for a low-traffic site so it takes little from the node:
+# measured on the old server (same app, `next start`): ~0 CPU idle, 264Mi
+# after two months of uptime. The standalone customer site, which is the
+# same stack, sits at ~190Mi when warm.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: innovationkit-web
+  namespace: robodoc
+  labels:
+    app: innovationkit-web
+spec:
+  # Replicas are managed by the HorizontalPodAutoscaler (hpa.yaml); keep
+  # omitted so `kubectl apply` does not reset the autoscaled count.
+  revisionHistoryLimit: 2
+  # One extra pod during a rollout, never fewer than the current count:
+  # no gap in service even with a single replica.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app: innovationkit-web
+  template:
+    metadata:
+      labels:
+        app: innovationkit-web
+    spec:
+      # The app never talks to the Kubernetes API, and does not need the
+      # env vars Kubernetes injects for every Service in the namespace.
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        # The standalone image runs as user `nextjs` (uid 1001).
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: innovationkit-web
+          # Built from the multi-stage Dockerfile in APN114-InnovationKit-web.
+          # This tag does not exist until that image is built and pushed.
+          image: registry.digitalocean.com/appnapglobal/apn114-innovationkit-customer-prod:k8s-standalone
+          # Fallback: the image the old server runs today (`npm run start`,
+          # runs as root). To use it, also remove runAsNonRoot/runAsUser above
+          # and raise the memory request to 320Mi.
+          # image: registry.digitalocean.com/appnapglobal/apn114-innovationkit-customer-prod:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            # Kubernetes sets HOSTNAME to the pod name; the standalone server
+            # listens on HOSTNAME, so pin it to all interfaces.
+            - name: HOSTNAME
+              value: "0.0.0.0"
+          envFrom:
+            - configMapRef:
+                name: innovationkit-web
+            - secretRef:
+                name: innovationkit-web
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # No traffic until the server answers.
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # A static file: cheap, and proves the HTTP server is serving.
+          readinessProbe:
+            httpGet:
+              path: /favicon.png
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving for a few seconds after the pod is marked for
+            # shutdown, so Envoy stops sending requests before Node exits.
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            # requests = what the node reserves (normal use);
+            # limits   = ceiling for a burst (SSR, image resizing).
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+              ephemeral-storage: "100Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+              # The Next.js image cache grows on disk without a cap of its
+              # own; past this the pod is replaced instead of filling the node.
+              ephemeral-storage: "2Gi"
+      imagePullSecrets:
+        - name: regcred
